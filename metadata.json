@@ -1,0 +1,6 @@
+{
+  "name": "Zoya AI",
+  "description": "Cinematic real-time voice-to-voice AI assistant featuring low-latency audio interaction, expressive digital character, contextual memory, and task automation.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
