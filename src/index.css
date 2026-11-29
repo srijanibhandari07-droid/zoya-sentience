@@ -1,1 +1,61 @@
 @import "tailwindcss";
+
+@keyframes zoya-start-shadow-pulse {
+  0%, 100% {
+    box-shadow:
+      0 10px 25px -5px rgba(46, 16, 101, 0.72),
+      0 0 16px rgba(46, 16, 101, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 14px 34px -4px rgba(46, 16, 101, 0.98),
+      0 0 28px rgba(46, 16, 101, 0.85),
+      0 0 18px rgba(124, 58, 237, 0.3);
+  }
+}
+
+@keyframes zoya-start-border-glow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 0.85;
+  }
+}
+
+.zoya-start-btn-idle {
+  position: relative;
+  animation: zoya-start-shadow-pulse 2.8s ease-in-out infinite;
+}
+
+.zoya-start-btn-idle::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  box-shadow: 0 0 16px rgba(46, 16, 101, 0.85);
+  pointer-events: none;
+  animation: zoya-start-border-glow 2.8s ease-in-out infinite;
+}
+
+.zoya-start-btn-idle:hover,
+.zoya-start-btn-idle:active {
+  animation: none;
+}
+
+.zoya-start-btn-idle:hover::before,
+.zoya-start-btn-idle:active::before {
+  animation: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoya-start-btn-idle,
+  .zoya-start-btn-idle::before {
+    animation: none;
+  }
+}
+

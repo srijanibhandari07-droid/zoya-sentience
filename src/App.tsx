@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Brain, Sliders, Volume2, Sparkles, AlertTriangle, Mic } from 'lucide-react';
+import { Brain, Sliders, Volume2, Sparkles, AlertTriangle, Mic, Smartphone, Zap } from 'lucide-react';
 import { ParticleBackground } from './components/ParticleBackground';
 import { ZoyaAvatar } from './components/ZoyaAvatar';
 import { Waveform } from './components/Waveform';
 import { MicButton } from './components/MicButton';
 import { StatusIndicator } from './components/StatusIndicator';
 import { ActionConfirmModal } from './components/ActionConfirmModal';
+import { ActionsModal } from './components/ActionsModal';
+import { JarvisHud } from './components/JarvisHud';
 import { MemoryModal } from './components/MemoryModal';
 import { DiagnosticsModal } from './components/DiagnosticsModal';
 import { useZoya } from './hooks/useZoya';
 import { useWakeWord } from './hooks/useWakeWord';
+import { singingSynth } from './audio/SingingSynth';
 import { actionController } from './automation/ActionController';
 import { memoryManager } from './memory/MemoryManager';
-import { ZoyaActionRequest, ZoyaMemoryItem, ZoyaReminder, ZoyaTask } from './types/zoya';
+import {
+  JarvisCard,
+  ZoyaActionRequest,
+  ZoyaCommandHistoryItem,
+  ZoyaContact,
+  ZoyaMemoryItem,
+  ZoyaPersonaMode,
+  ZoyaReminder,
+  ZoyaTask,
+} from './types/zoya';
 
 export default function App() {
   const {
@@ -25,28 +37,42 @@ export default function App() {
     error,
     voice,
     setVoice,
+    personaMode,
+    setPersonaMode,
     transcription,
     logs,
-  } = useZoya('Kore');
+  } = useZoya('Aoede');
 
   // Secondary modal states
   const [isMemoryOpen, setIsMemoryOpen] = useState(false);
+  const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<ZoyaActionRequest | null>(null);
   const [memories, setMemories] = useState<ZoyaMemoryItem[]>([]);
   const [tasks, setTasks] = useState<ZoyaTask[]>([]);
   const [reminders, setReminders] = useState<ZoyaReminder[]>([]);
+  const [contacts, setContacts] = useState<ZoyaContact[]>([]);
+  const [commandHistory, setCommandHistory] = useState<ZoyaCommandHistoryItem[]>([]);
+  const [jarvisCards, setJarvisCards] = useState<JarvisCard[]>([]);
+  const [autoExecute, setAutoExecute] = useState<boolean>(() => actionController.getAutoExecute());
   const [hasServerKey, setHasServerKey] = useState<boolean>(true);
   const [hasAudioInteraction, setHasAudioInteraction] = useState<boolean>(false);
 
   // Subscribe to memory and automation controller
   useEffect(() => {
-    const unsubMemory = memoryManager.subscribe(setMemories);
-    const unsubAction = actionController.subscribePendingAction(setPendingAction);
-    const unsubState = actionController.subscribeStateChange(() => {
+    const syncControllerState = () => {
       setTasks(actionController.getTasks());
       setReminders(actionController.getReminders());
-    });
+      setContacts(actionController.getContacts());
+      setCommandHistory(actionController.getCommandHistory());
+      setJarvisCards(actionController.getJarvisCards());
+      setAutoExecute(actionController.getAutoExecute());
+    };
+    syncControllerState();
+
+    const unsubMemory = memoryManager.subscribe(setMemories);
+    const unsubAction = actionController.subscribePendingAction(setPendingAction);
+    const unsubState = actionController.subscribeStateChange(syncControllerState);
 
     // Check server health
     fetch('/api/health')
@@ -186,11 +212,40 @@ export default function App() {
         {/* Quick Utility Access */}
         <div className="flex items-center gap-2">
           <button
+            id="zoya-jarvis-auto-btn"
+            type="button"
+            onClick={() => actionController.setAutoExecute(!autoExecute)}
+            aria-label={autoExecute ? 'Jarvis Auto-Launch Enabled' : 'Jarvis Auto-Launch Paused'}
+            title={autoExecute ? 'Auto-launch enabled (no permission prompts)' : 'Ask before launching actions'}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition-all cursor-pointer whitespace-nowrap ${
+              autoExecute
+                ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/25'
+                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white'
+            }`}
+          >
+            <Zap className={`w-3.5 h-3.5 ${autoExecute ? 'text-cyan-300' : 'text-zinc-500'}`} />
+            <span className="hidden md:inline font-mono text-[11px]">
+              {autoExecute ? 'Jarvis Auto' : 'Ask First'}
+            </span>
+          </button>
+
+          <button
+            id="zoya-open-actions-btn"
+            type="button"
+            onClick={() => setIsActionsOpen(true)}
+            aria-label="Open Apps, Calls and Messaging"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs text-zinc-300 transition-all cursor-pointer shadow-sm hover:border-violet-500/40 whitespace-nowrap"
+          >
+            <Smartphone className="w-3.5 h-3.5 text-violet-400" />
+            <span className="hidden sm:inline font-mono text-[11px]">Apps &amp; Calls</span>
+          </button>
+
+          <button
             id="zoya-open-memory-btn"
             type="button"
             onClick={() => setIsMemoryOpen(true)}
             aria-label="Open Memory Vault"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs text-zinc-300 transition-all cursor-pointer shadow-sm hover:border-violet-500/40"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs text-zinc-300 transition-all cursor-pointer shadow-sm hover:border-violet-500/40 whitespace-nowrap"
           >
             <Brain className="w-3.5 h-3.5 text-violet-400" />
             <span className="hidden sm:inline font-mono text-[11px]">Memory ({memories.length})</span>
@@ -234,6 +289,36 @@ export default function App() {
         {/* Minimal State Capsule */}
         <div className="mt-2 pointer-events-auto">
           <StatusIndicator state={state} onInterrupt={interrupt} />
+        </div>
+
+        {/* Instant Role Switcher (Adaptive, Singer, Teacher, Jarvis) */}
+        <div
+          id="zoya-persona-switcher"
+          role="group"
+          aria-label="Zoya Role Mode"
+          className="mt-3 pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-md"
+        >
+          {(
+            [
+              { id: 'adaptive', label: 'Natural' },
+              { id: 'singer', label: 'Singer' },
+              { id: 'teacher', label: 'Teacher' },
+              { id: 'jarvis', label: 'Jarvis' },
+            ] as Array<{ id: ZoyaPersonaMode; label: string }>
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setPersonaMode(item.id)}
+              className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                personaMode === item.id
+                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-950/60'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
         {/* Live Subtitle Transcription (Minimal single-line fade without chat bubbles) */}
@@ -327,7 +412,7 @@ export default function App() {
                 e.stopPropagation();
                 handleStartSession();
               }}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-violet-600 to-indigo-700 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-700/30 transition-all duration-150 hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 cursor-pointer whitespace-nowrap"
+              className="zoya-start-btn-idle mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-violet-600 to-indigo-700 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/60 ring-1 ring-violet-400/20 transition-all duration-150 ease-out hover:scale-[1.02] hover:brightness-110 hover:ring-violet-400/50 hover:shadow-[0_0_26px_rgba(124,58,237,0.5),0_10px_28px_-4px_rgba(46,16,101,0.95)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 cursor-pointer whitespace-nowrap"
             >
               <Mic className="w-4 h-4" />
               <span>Click to Start</span>
@@ -355,10 +440,27 @@ export default function App() {
         </div>
       )}
 
+      {/* Jarvis Holographic Frame & Live Teaching/Singing/Action HUD */}
+      <JarvisHud
+        state={state}
+        audioLevel={audioLevel}
+        cards={jarvisCards}
+        autoExecute={autoExecute}
+        onDismissCard={(id) => actionController.dismissJarvisCard(id)}
+        onStopMusic={() => singingSynth.stop()}
+      />
+
       {/* Controlled Computer Action Confirmation Dialog */}
       <ActionConfirmModal
         action={pendingAction}
         onResolve={(approved) => actionController.resolvePendingAction(approved)}
+      />
+
+      {/* Apps, Calls & Messaging Hub Modal */}
+      <ActionsModal
+        isOpen={isActionsOpen}
+        onClose={() => setIsActionsOpen(false)}
+        contacts={contacts}
       />
 
       {/* Memory Vault Modal */}
@@ -374,8 +476,11 @@ export default function App() {
         onClose={() => setIsDiagnosticsOpen(false)}
         voice={voice}
         onVoiceChange={setVoice}
+        personaMode={personaMode}
+        onPersonaModeChange={setPersonaMode}
         tasks={tasks}
         reminders={reminders}
+        commandHistory={commandHistory}
         logs={logs}
       />
     </main>

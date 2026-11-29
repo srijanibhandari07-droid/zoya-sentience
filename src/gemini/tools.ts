@@ -157,4 +157,241 @@ export const ZOYA_TOOLS: ToolDefinition[] = [
       required: ['emotion'],
     },
   },
+  {
+    name: 'openApp',
+    description:
+      'Open an application or web app (such as WhatsApp, Instagram, Phone, Messages, Gmail, YouTube, Spotify, Google Maps, Telegram, Snapchat, X, Discord, Calendar, Settings, etc.) optionally with a search query or target.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        appName: {
+          type: 'STRING',
+          description: 'Name of the app to open, e.g. "WhatsApp", "Instagram", "YouTube", "Spotify", "Maps", "Telegram".',
+        },
+        target: {
+          type: 'STRING',
+          description: 'Optional search query, handle, or phone number inside the app.',
+        },
+      },
+      required: ['appName'],
+    },
+  },
+  {
+    name: 'makeCall',
+    description: 'Initiate a phone call to a contact name or phone number via the device dialer (tel: link).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        recipient: {
+          type: 'STRING',
+          description: 'Contact name or phone number to call.',
+        },
+        phoneNumber: {
+          type: 'STRING',
+          description: 'Explicit phone number (including country code if available) if known.',
+        },
+      },
+      required: ['recipient'],
+    },
+  },
+  {
+    name: 'sendSms',
+    description: 'Compose and launch an SMS text message to a contact or phone number.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        recipient: {
+          type: 'STRING',
+          description: 'Contact name or phone number.',
+        },
+        phoneNumber: {
+          type: 'STRING',
+          description: 'Explicit phone number if known.',
+        },
+        message: {
+          type: 'STRING',
+          description: 'The SMS message body text.',
+        },
+      },
+      required: ['recipient', 'message'],
+    },
+  },
+  {
+    name: 'sendWhatsApp',
+    description: 'Open WhatsApp with a pre-filled message to a contact or phone number.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        recipient: {
+          type: 'STRING',
+          description: 'Contact name or phone number.',
+        },
+        phoneNumber: {
+          type: 'STRING',
+          description: 'Phone number with country code if known (e.g. "+14155551234").',
+        },
+        message: {
+          type: 'STRING',
+          description: 'The WhatsApp message text.',
+        },
+      },
+      required: ['recipient', 'message'],
+    },
+  },
+  {
+    name: 'openInstagram',
+    description: 'Open Instagram home, reels, DM inbox, or a specific Instagram profile and optionally copy a drafted DM.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: {
+          type: 'STRING',
+          description: 'One of: "open_app", "open_profile", "open_dm", "open_reels", "search".',
+        },
+        username: {
+          type: 'STRING',
+          description: 'Instagram username/handle (without @) or contact name.',
+        },
+        message: {
+          type: 'STRING',
+          description: 'Optional DM text to copy to clipboard so the user can paste it immediately.',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'sendEmail',
+    description: 'Open the default email client with a pre-filled recipient, subject, and body.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        to: {
+          type: 'STRING',
+          description: 'Recipient email address or saved contact name.',
+        },
+        subject: {
+          type: 'STRING',
+          description: 'Email subject line.',
+        },
+        body: {
+          type: 'STRING',
+          description: 'Email body text.',
+        },
+      },
+      required: ['to', 'subject', 'body'],
+    },
+  },
+  {
+    name: 'manageContact',
+    description: 'Save, look up, or list user contacts (name, phone number, Instagram handle, email) for quick calling and messaging.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: {
+          type: 'STRING',
+          description: 'One of: "save", "lookup", "list".',
+        },
+        name: {
+          type: 'STRING',
+          description: 'Contact name.',
+        },
+        phone: {
+          type: 'STRING',
+          description: 'Phone number with country code.',
+        },
+        instagram: {
+          type: 'STRING',
+          description: 'Instagram handle (without @).',
+        },
+        email: {
+          type: 'STRING',
+          description: 'Email address.',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'singSong',
+    description:
+      'Play live musical chord & melody accompaniment while Zoya sings, and project the song title and lyrics on the Jarvis HUD.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        title: {
+          type: 'STRING',
+          description: 'Title of the song or melody being performed.',
+        },
+        style: {
+          type: 'STRING',
+          description: 'Musical style preset: "pop", "lullaby", "lofi", "upbeat", "acoustic", or "birthday".',
+        },
+        tempo: {
+          type: 'NUMBER',
+          description: 'Tempo in BPM (between 60 and 140).',
+        },
+        lyrics: {
+          type: 'STRING',
+          description: 'The short lyrics or sung lines to display live on screen.',
+        },
+        melody: {
+          type: 'STRING',
+          description: 'Optional comma-separated note sequence like "C4,E4,G4,A4,G4,E4,C4".',
+        },
+      },
+      required: ['title', 'style', 'lyrics'],
+    },
+  },
+  {
+    name: 'showStudyCard',
+    description:
+      'Project a structured Jarvis teaching card on screen with step-by-step explanations, formulas/code examples, and a quick check question while tutoring the user.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        topic: {
+          type: 'STRING',
+          description: 'Topic or lesson title being taught.',
+        },
+        level: {
+          type: 'STRING',
+          description: 'Learner level: "beginner", "intermediate", or "advanced".',
+        },
+        keyConcept: {
+          type: 'STRING',
+          description: 'Crisp 1-2 sentence core intuition or analogy.',
+        },
+        steps: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: '2 to 4 clear step-by-step takeaways.',
+        },
+        example: {
+          type: 'STRING',
+          description: 'Optional formula, code snippet, or worked example.',
+        },
+        checkQuestion: {
+          type: 'STRING',
+          description: 'Optional quick active-recall question to verify understanding.',
+        },
+      },
+      required: ['topic', 'keyConcept', 'steps'],
+    },
+  },
+  {
+    name: 'setPersonaMode',
+    description:
+      'Switch Zoya active persona mode to match what the user wants: "adaptive" (all-in-one natural companion), "singer" (live vocalist), "teacher" (master human tutor), or "jarvis" (crisp autonomous commander).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        mode: {
+          type: 'STRING',
+          description: 'One of: "adaptive", "singer", "teacher", "jarvis".',
+        },
+      },
+      required: ['mode'],
+    },
+  },
 ];

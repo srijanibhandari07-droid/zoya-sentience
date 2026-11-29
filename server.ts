@@ -7,8 +7,9 @@ import path from 'path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GoogleGenAI, LiveServerMessage, Modality } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
-import { buildZoyaSystemInstruction } from './src/gemini/prompts.ts';
+import { buildZoyaSystemInstruction, getPersonaModePrompt } from './src/gemini/prompts.ts';
 import { ZOYA_TOOLS } from './src/gemini/tools.ts';
+import { ZoyaPersonaMode } from './src/types/zoya.ts';
 
 const PORT = 3000;
 const app = express();
@@ -44,7 +45,7 @@ app.get('/api/config', (req: Request, res: Response) => {
   res.json({
     hasKey: Boolean(process.env.GEMINI_API_KEY),
     name: 'Zoya AI',
-    defaultVoice: 'Kore',
+    defaultVoice: 'Aoede',
   });
 });
 
@@ -66,7 +67,10 @@ wss.on('connection', async (clientWs: WebSocket) => {
   }
 
   let session: any = null;
-  let activeVoice = 'Kore';
+  let activeVoice = 'Aoede';
+  let currentTurnId = 1;
+  let pendingMinTurnId = 1;
+  let hasEmittedInCurrentTurn = false;
 
   // Function declarations formatted for Gemini Live
   const functionDeclarations = ZOYA_TOOLS.map((tool) => ({
@@ -79,11 +83,15 @@ wss.on('connection', async (clientWs: WebSocket) => {
     },
   }));
 
-  async function startGeminiLive(voice: string, memoriesSummary?: string) {
+  async function startGeminiLive(
+    voice: string,
+    memoriesSummary?: string,
+    personaMode: ZoyaPersonaMode = 'adaptive'
+  ) {
     try {
       // Use gemini-3.8-live for real-time voice conversations
       const modelName = 'gemini-3.8-live';
-      const systemInstruction = buildZoyaSystemInstruction(memoriesSummary);
+      const systemInstruction = buildZoyaSystemInstruction(memoriesSummary, undefined, personaMode);
 
       session = await ai!.live.connect({
         model: modelName,
@@ -91,7 +99,7 @@ wss.on('connection', async (clientWs: WebSocket) => {
           responseModalities: [Modality.AUDIO],
           speechConfig: {
             voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: voice || 'Kore' },
+              prebuiltVoiceConfig: { voiceName: voice || 'Aoede' },
             },
           },
           systemInstruction,
@@ -101,15 +109,20 @@ wss.on('connection', async (clientWs: WebSocket) => {
           onmessage: (message: LiveServerMessage) => {
             if (clientWs.readyState !== WebSocket.OPEN) return;
 
-            // Handle audio output turn
-            const parts = message.serverContent?.modelTurn?.parts;
+            const serverContent = message.serverContent;
+
+            // Handle audio/text output turn stamped with the active turnId
+            const parts = serverContent?.modelTurn?.parts;
             if (parts && parts.length > 0) {
+              hasEmittedInCurrentTurn = true;
+              const turnId = currentTurnId;
               for (const part of parts) {
                 if (part.inlineData?.data) {
                   clientWs.send(
                     JSON.stringify({
                       type: 'audio',
                       audio: part.inlineData.data,
+                      turnId,
                     })
                   );
                 }
@@ -118,6 +131,7 @@ wss.on('connection', async (clientWs: WebSocket) => {
                     JSON.stringify({
                       type: 'text',
                       text: part.text,
+                      turnId,
                     })
                   );
                 }
@@ -125,8 +139,28 @@ wss.on('connection', async (clientWs: WebSocket) => {
             }
 
             // Handle interruption signal from Gemini
-            if (message.serverContent?.interrupted) {
-              clientWs.send(JSON.stringify({ interrupted: true }));
+            if (serverContent?.interrupted) {
+              currentTurnId = Math.max(currentTurnId + 1, pendingMinTurnId);
+              pendingMinTurnId = currentTurnId;
+              hasEmittedInCurrentTurn = false;
+              clientWs.send(
+                JSON.stringify({
+                  type: 'interrupted',
+                  interrupted: true,
+                  nextTurnId: currentTurnId,
+                })
+              );
+            } else if (serverContent?.turnComplete && hasEmittedInCurrentTurn) {
+              // Reply finished cleanly; advance turnId for the next reply
+              currentTurnId = Math.max(currentTurnId + 1, pendingMinTurnId);
+              pendingMinTurnId = currentTurnId;
+              hasEmittedInCurrentTurn = false;
+              clientWs.send(
+                JSON.stringify({
+                  type: 'turn_complete',
+                  nextTurnId: currentTurnId,
+                })
+              );
             }
 
             // Handle tool calls
@@ -179,8 +213,34 @@ wss.on('connection', async (clientWs: WebSocket) => {
       const data = JSON.parse(rawMessage.toString());
 
       if (data.type === 'init') {
-        activeVoice = data.voice || 'Kore';
-        await startGeminiLive(activeVoice, data.memoriesSummary);
+        activeVoice = data.voice || 'Aoede';
+        const mode = (data.personaMode as ZoyaPersonaMode) || 'adaptive';
+        await startGeminiLive(activeVoice, data.memoriesSummary, mode);
+        return;
+      }
+
+      if (data.type === 'persona_update' && session) {
+        const mode = (data.personaMode as ZoyaPersonaMode) || 'adaptive';
+        const modeDirective = getPersonaModePrompt(mode);
+        try {
+          if (typeof session.sendClientContent === 'function') {
+            session.sendClientContent({
+              turns: [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      text: `[System update: ${modeDirective} Stay completely natural and human-like.]`,
+                    },
+                  ],
+                },
+              ],
+              turnComplete: false,
+            });
+          }
+        } catch (e) {
+          console.error('[Server] Error updating persona mode:', e);
+        }
         return;
       }
 
@@ -193,6 +253,16 @@ wss.on('connection', async (clientWs: WebSocket) => {
           },
         });
       } else if (data.type === 'interrupt' && session) {
+        // Record client's bumped turn threshold; if not mid-emission, advance immediately
+        const requestedMin =
+          typeof data.minTurnId === 'number' && Number.isFinite(data.minTurnId)
+            ? data.minTurnId
+            : currentTurnId + 1;
+        pendingMinTurnId = Math.max(pendingMinTurnId, requestedMin);
+        if (!hasEmittedInCurrentTurn) {
+          currentTurnId = Math.max(currentTurnId, pendingMinTurnId);
+        }
+
         // Yield model turn on client interruption
         try {
           if (typeof session.sendClientContent === 'function') {
